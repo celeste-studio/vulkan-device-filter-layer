@@ -33,7 +33,7 @@
  * apps that correlate D3D12/Vulkan devices with DXGI adapters.
  *
  * Built from the Vulkan loader layer conventions; intercepts:
- *   vkEnumeratePhysicalDevices / vkEnumeratePhysicalDevices2
+ *   vkEnumeratePhysicalDevices (the only enumeration entry point in Vulkan)
  * (vkCreateDevice is NOT hooked — see design note above about not removing/rejecting)
  *
  * Linux-only (uses sysfs for AUTO mode, dirent, dlfcn). Single-GPU systems:
@@ -273,25 +273,6 @@ filter_vkEnumeratePhysicalDevices(
     return VK_SUCCESS;
 }
 
-/* ---- our intercepted enumeration (v2 — Vulkan 1.1+, used by vkd3d) ---- */
-VKAPI_ATTR VkResult VKAPI_CALL
-filter_vkEnumeratePhysicalDevices2(
-    VkInstance                    instance,
-    uint32_t                     *pPhysicalDeviceCount,
-    VkPhysicalDevice             *pPhysicalDevices)
-{
-    PFN_vkVoidFunction v2 = next_gipa(instance, "vkEnumeratePhysicalDevices");
-    if (!v2) return VK_ERROR_INITIALIZATION_FAILED;
-    /* In the loader, vkEnumeratePhysicalDevices and ...2 share the same
-     * dispatch entry point; the version is encoded by the caller's signature. */
-    PFN_vkEnumeratePhysicalDevices next = (PFN_vkEnumeratePhysicalDevices)v2;
-
-    VkResult r = next(instance, pPhysicalDeviceCount, pPhysicalDevices);
-    if (r != VK_SUCCESS) return r;
-    filter_devices(instance, pPhysicalDeviceCount, pPhysicalDevices);
-    return VK_SUCCESS;
-}
-
 /* ---- intercepted CreateInstance: capture the next dispatch from pNext ---- */
 VKAPI_ATTR VkResult VKAPI_CALL
 filter_vkCreateInstance(
@@ -329,8 +310,6 @@ filter_vkGetInstanceProcAddr(VkInstance instance, const char *name)
 {
     if (strcmp(name, "vkEnumeratePhysicalDevices") == 0)
         return (PFN_vkVoidFunction)filter_vkEnumeratePhysicalDevices;
-    if (strcmp(name, "vkEnumeratePhysicalDevices2") == 0)
-        return (PFN_vkVoidFunction)filter_vkEnumeratePhysicalDevices2;
     if (strcmp(name, "vkCreateInstance") == 0)
         return (PFN_vkVoidFunction)filter_vkCreateInstance;
     if (next_gipa)
