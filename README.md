@@ -36,20 +36,26 @@ This layer intercepts `vkEnumeratePhysicalDevices` and **reorders** the physical
 ### Prerequisites
 
 - Linux with Vulkan loader installed
-- `vulkan-headers` package (for building from source)
-- `gcc` / `base-devel` (for building from source)
+- A C compiler (`gcc` or `clang`)
+- Vulkan headers:
+  - **Arch/CachyOS**: `vulkan-headers`
+  - **Debian/Ubuntu**: `libvulkan-dev`
+  - **Fedora**: `vulkan-headers`
+  - **openSUSE**: `vulkan-devel`
 
-### Build from source
+### Build and install
 
 ```bash
 git clone https://github.com/celeste-studio/vulkan-device-filter-layer.git
 cd vulkan-device-filter-layer
 make
+make install
 ```
 
-This produces `libVkLayer_device_filter.so` in the current directory.
+`make install` copies the layer and manifest to `~/.local/share/vulkan/implicit_layer.d/` and automatically fixes the `library_path` in the JSON. No root required.
 
-### Install (user-writable, no root required)
+<details>
+<summary>Manual install (if you prefer not to use make install)</summary>
 
 ```bash
 mkdir -p ~/.local/share/vulkan/implicit_layer.d
@@ -57,11 +63,13 @@ cp libVkLayer_device_filter.so ~/.local/share/vulkan/implicit_layer.d/
 cp src/VkLayer_device_filter.json ~/.local/share/vulkan/implicit_layer.d/
 ```
 
-**Important:** Edit the installed JSON to set `library_path` to the absolute path of the `.so`:
+Then edit the installed JSON to set `library_path` to the absolute path of the `.so`:
 
 ```bash
 sed -i "s|library_path.*|\"library_path\": \"$HOME/.local/share/vulkan/implicit_layer.d/libVkLayer_device_filter.so\",|" ~/.local/share/vulkan/implicit_layer.d/VkLayer_device_filter.json
 ```
+
+</details>
 
 ### Verify installation
 
@@ -192,9 +200,15 @@ make clean    # removes build artifacts
 ```
 
 **Requirements:**
-- `gcc` with C11 support
-- Vulkan headers (`vulkan-headers` package on most distros)
+- `gcc` (or `clang`) with C11 support
+- Vulkan headers (see [Prerequisites](#prerequisites) for distro-specific package names)
 - Linux (uses `dirent.h`, `dlfcn.h`, sysfs)
+
+**Make targets:**
+- `make` — build the layer
+- `make install` — install to `~/.local/share/vulkan/implicit_layer.d/` (fixes `library_path` automatically)
+- `make uninstall` — remove installed files
+- `make clean` — remove build artifacts
 
 ## License
 
